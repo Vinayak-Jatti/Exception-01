@@ -9,8 +9,8 @@ function createApiError(message, status, code = 'API_ERROR') {
 }
 
 /**
- * Performs an envelope-validated JSON API request (`{ data, error, meta }`).
- * Never returns null; throws an operational Error on non-2xx or non-JSON responses.
+ * Performs an envelope-validated JSON API request (`{ data, error, meta }`)
+ * with credentials included for httpOnly session cookies.
  */
 export async function apiRequest(path, options = {}) {
   const { signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {}, baseUrl = API_BASE_URL, ...rest } = options;
@@ -20,6 +20,7 @@ export async function apiRequest(path, options = {}) {
 
   const response = await fetch(`${baseUrl}${path}`, {
     ...rest,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
@@ -31,6 +32,9 @@ export async function apiRequest(path, options = {}) {
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith('/auth/') && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('dm:unauthorized'));
+    }
     const message = payload?.error?.message || `Request failed (${response.status})`;
     throw createApiError(message, response.status, payload?.error?.code);
   }
