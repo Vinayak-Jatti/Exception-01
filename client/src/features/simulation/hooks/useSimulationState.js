@@ -46,15 +46,16 @@ export function useSimulationState() {
   const removalTimers = useRef(new Map());
 
   const applyState = useCallback((nextState) => {
-    const { trucks: serverTrucks, ...engineFields } = nextState;
+    if (!nextState || typeof nextState !== 'object') return;
+    const { trucks: serverTrucks = [], ...engineFields } = nextState;
     setEngine(engineFields);
-    setTrucks((prev) => mergeTrucks(prev, serverTrucks));
+    setTrucks((prev) => mergeTrucks(prev, Array.isArray(serverTrucks) ? serverTrucks : []));
   }, []);
 
   const load = useCallback(async (signal) => {
     try {
       const result = await fetchSimulationState(signal);
-      applyState(result.data);
+      applyState(result?.data);
       setError(null);
     } catch (err) {
       if (err.name !== 'AbortError') setError(err.message || 'Failed to load simulation');

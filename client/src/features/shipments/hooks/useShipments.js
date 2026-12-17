@@ -41,8 +41,8 @@ export function useShipments(filters) {
       setError(null);
       try {
         const result = await fetchShipments(filters, signal);
-        setShipments(result.data || []);
-        if (result.meta) {
+        setShipments(Array.isArray(result?.data) ? result.data : []);
+        if (result?.meta) {
           setMeta(result.meta);
         }
       } catch (err) {

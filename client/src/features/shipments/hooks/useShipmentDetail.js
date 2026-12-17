@@ -15,8 +15,8 @@ export function useShipmentDetail(id) {
       setError(null);
       try {
         const result = await fetchShipmentById(id, signal);
-        setShipment(result.data?.shipment || null);
-        setEvents(result.data?.events || []);
+        setShipment(result?.data?.shipment || null);
+        setEvents(Array.isArray(result?.data?.events) ? result.data.events : []);
       } catch (err) {
         if (err.name !== 'AbortError') {
           setError(err.message || 'Failed to load shipment details');

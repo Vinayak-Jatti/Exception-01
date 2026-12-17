@@ -15,7 +15,7 @@ export function useSimulationControls(applyState) {
     setActionError(null);
     try {
       const result = await request();
-      applyState(result.data);
+      if (result?.data) applyState(result.data);
       return result;
     } catch (err) {
       setActionError(err.message || 'Action failed');

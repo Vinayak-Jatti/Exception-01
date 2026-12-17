@@ -1,6 +1,17 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+function createApiError(message, status, code = 'API_ERROR') {
+  const error = new Error(message);
+  error.status = status;
+  error.code = code;
+  return error;
+}
+
+/**
+ * Performs an envelope-validated JSON API request (`{ data, error, meta }`).
+ * Never returns null; throws an operational Error on non-2xx or non-JSON responses.
+ */
 export async function apiRequest(path, options = {}) {
   const { signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {}, baseUrl = API_BASE_URL, ...rest } = options;
 
@@ -10,6 +21,7 @@ export async function apiRequest(path, options = {}) {
   const response = await fetch(`${baseUrl}${path}`, {
     ...rest,
     headers: {
+      Accept: 'application/json',
       'Content-Type': 'application/json',
       ...headers,
     },
@@ -20,10 +32,15 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const message = payload?.error?.message || `Request failed (${response.status})`;
-    const error = new Error(message);
-    error.status = response.status;
-    error.code = payload?.error?.code || 'API_ERROR';
-    throw error;
+    throw createApiError(message, response.status, payload?.error?.code);
+  }
+
+  if (!payload || typeof payload !== 'object' || !('data' in payload)) {
+    throw createApiError(
+      'API returned an invalid response. Please restart the Vite client server (npm run dev).',
+      response.status,
+      'INVALID_ENVELOPE'
+    );
   }
 
   return payload;
