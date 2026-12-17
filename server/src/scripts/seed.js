@@ -5,22 +5,27 @@ import { Shipment, ShipmentEvent } from '../features/shipments/shipments.model.j
 
 const PRODUCTS = [
   'Dunder Copy Paper A4 (Case)',
-  'Recycled 20lb Bond Paper',
+  'Recycled 80GSM Bond Paper',
   'Cardstock Ivory 110lb',
   'Legal Size Paper 8.5x14',
   'Glossy Brochure Stock',
 ];
 
-const CARRIERS = ['Dunder Freight', 'Scranton Express', 'Keystone Logistics', 'Northeast Haul'];
+const CARRIERS = [
+  'Namma Bengaluru Express',
+  'Kaveri Freight Lines',
+  'Deccan Supply Logistics',
+  'Karnataka Roadways Cargo',
+];
 
 const ROUTES = [
-  { origin: 'Scranton, PA', destination: 'New York, NY', lat: 41.409, lng: -75.6624 },
-  { origin: 'Scranton, PA', destination: 'Philadelphia, PA', lat: 39.9526, lng: -75.1652 },
-  { origin: 'Scranton, PA', destination: 'Boston, MA', lat: 42.3601, lng: -71.0589 },
-  { origin: 'Utica, NY', destination: 'Stamford, CT', lat: 41.0534, lng: -73.5387 },
-  { origin: 'Nashua, NH', destination: 'Newark, NJ', lat: 40.7357, lng: -74.1724 },
-  { origin: 'Buffalo, NY', destination: 'Albany, NY', lat: 42.6526, lng: -73.7562 },
-  { origin: 'Akron, OH', destination: 'Pittsburgh, PA', lat: 40.4406, lng: -79.9959 },
+  { origin: 'Whitefield Hub, Bengaluru, KA', destination: 'Mysuru, Karnataka', lat: 12.9698, lng: 77.75 },
+  { origin: 'Peenya Logistics Hub, Bengaluru, KA', destination: 'Mangaluru, Karnataka', lat: 13.0285, lng: 77.5197 },
+  { origin: 'Electronic City Depot, Bengaluru, KA', destination: 'Hubballi-Dharwad, Karnataka', lat: 12.8452, lng: 77.6602 },
+  { origin: 'Yelahanka Freight Park, Bengaluru, KA', destination: 'Belagavi, Karnataka', lat: 13.1007, lng: 77.5963 },
+  { origin: 'Peenya Logistics Hub, Bengaluru, KA', destination: 'Tumakuru, Karnataka', lat: 13.0285, lng: 77.5197 },
+  { origin: 'Whitefield Hub, Bengaluru, KA', destination: 'Shivamogga, Karnataka', lat: 12.9698, lng: 77.75 },
+  { origin: 'Yelahanka Freight Park, Bengaluru, KA', destination: 'Davanagere, Karnataka', lat: 13.1007, lng: 77.5963 },
 ];
 
 const STATUS_CYCLE = [
@@ -51,7 +56,7 @@ function buildSeedShipments() {
       ? new Date(now - silentOffsetMs)
       : new Date(now - i * 45 * 1000);
 
-    const eta = new Date(now + (i % 5 + 1) * 6 * 3600 * 1000);
+    const eta = new Date(now + ((i % 5) + 1) * 6 * 3600 * 1000);
 
     items.push({
       trackingNumber,
@@ -62,7 +67,7 @@ function buildSeedShipments() {
       lastEventAt,
       isAtRisk: false,
       product: PRODUCTS[i % PRODUCTS.length],
-      quantity: 25 + (i * 10) % 200,
+      quantity: 25 + ((i * 10) % 200),
       eta,
       supplierId: null,
       deletedAt: null,
@@ -78,7 +83,7 @@ function buildSeedShipments() {
 async function seed() {
   await connectDb();
   const records = buildSeedShipments();
-  let upsertedShipments = 0;
+  let updatedShipments = 0;
   let upsertedEvents = 0;
 
   for (const item of records) {
@@ -86,11 +91,28 @@ async function seed() {
 
     const result = await Shipment.updateOne(
       { trackingNumber: item.trackingNumber },
-      { $setOnInsert: shipmentFields },
+      {
+        $set: {
+          origin: shipmentFields.origin,
+          destination: shipmentFields.destination,
+          carrier: shipmentFields.carrier,
+        },
+        $setOnInsert: {
+          trackingNumber: shipmentFields.trackingNumber,
+          status: shipmentFields.status,
+          lastEventAt: shipmentFields.lastEventAt,
+          isAtRisk: shipmentFields.isAtRisk,
+          product: shipmentFields.product,
+          quantity: shipmentFields.quantity,
+          eta: shipmentFields.eta,
+          supplierId: shipmentFields.supplierId,
+          deletedAt: shipmentFields.deletedAt,
+        },
+      },
       { upsert: true }
     );
-    if (result.upsertedCount > 0) {
-      upsertedShipments += 1;
+    if (result.upsertedCount > 0 || result.modifiedCount > 0) {
+      updatedShipments += 1;
     }
 
     const shipment = await Shipment.findOne({ trackingNumber: item.trackingNumber })
@@ -108,8 +130,8 @@ async function seed() {
           status: shipment.status,
           location: shipment.origin,
           notes: isSilent
-            ? 'Last known ping before telemetry gap'
-            : `Initial seeded status: ${shipment.status}`,
+            ? 'Last known ping near Bengaluru ring corridor before telemetry gap'
+            : `Initial seeded status at ${shipment.origin}: ${shipment.status}`,
           lat,
           lng,
           occurredAt: shipment.lastEventAt,
@@ -123,10 +145,10 @@ async function seed() {
     }
   }
 
-  logger.info('Seed completed', {
+  logger.info('Seed completed (Bengaluru / Karnataka)', {
     feature: 'scripts',
     totalRecords: records.length,
-    upsertedShipments,
+    updatedShipments,
     upsertedEvents,
   });
 

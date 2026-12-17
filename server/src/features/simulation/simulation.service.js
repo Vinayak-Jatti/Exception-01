@@ -1,6 +1,8 @@
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { ConflictError, NotFoundError } from '../../shared/errors/AppError.js';
+import { emitRealtimeEvent } from '../../shared/realtime/socket.js';
+import { calculateBearing } from '../../shared/utils/geo.js';
 import { createShipment, ingestEvent } from '../shipments/index.js';
 import {
   ARRIVAL_CHANCE_PER_TICK,
@@ -25,6 +27,7 @@ const state = {
   randomProblems: false,
   tickMs: env.SIM_TICK_MS ?? 2000,
   tickCount: 0,
+  lastTickAt: null,
   ticking: false,
   timer: null,
   trucks: new Map(),
@@ -41,13 +44,17 @@ function buildTrackingNumber() {
 async function spawnTruck() {
   const warehouse = pickRandom(WAREHOUSES);
   const destination = pickRandom(DESTINATION_CITIES);
+  const carrier = pickRandom(SIM_CARRIERS);
+  const product = pickRandom(SIM_PRODUCTS);
+  const quantity = 20 + Math.floor(Math.random() * 180);
+
   const { shipment } = await createShipment({
     trackingNumber: buildTrackingNumber(),
     origin: warehouse.name,
     destination: destination.name,
-    carrier: pickRandom(SIM_CARRIERS),
-    product: pickRandom(SIM_PRODUCTS),
-    quantity: 20 + Math.floor(Math.random() * 180),
+    carrier,
+    product,
+    quantity,
     eta: new Date(Date.now() + 6 * 3600 * 1000),
   });
 
@@ -56,10 +63,16 @@ async function spawnTruck() {
     trackingNumber: shipment.trackingNumber,
     origin: warehouse,
     destination,
+    carrier,
+    product,
+    quantity,
+    heading: calculateBearing(warehouse, destination),
     position: { lat: warehouse.lat, lng: warehouse.lng },
     progress: 0,
     phase: TRUCK_PHASES.CREATED,
     status: 'CREATED',
+    lastEventAt: shipment.lastEventAt ?? new Date(),
+    lastLocation: warehouse.name,
     problem: null,
     problemReported: false,
     problemTicksLeft: 0,
@@ -69,34 +82,44 @@ async function spawnTruck() {
   logger.info('Simulated order arrived', { ...LOG_META, trackingNumber: truck.trackingNumber });
 }
 
+function mergeInjectedProblem(beforeTruck, plannedTruck) {
+  const latest = state.trucks.get(beforeTruck.shipmentId);
+  if (!beforeTruck.problem && latest?.problem) {
+    return {
+      ...plannedTruck,
+      problem: latest.problem,
+      problemReported: latest.problemReported,
+      problemTicksLeft: latest.problemTicksLeft,
+    };
+  }
+  return plannedTruck;
+}
+
 async function commitStep(truck) {
   const plan = planTruckStep(truck, state.speed);
+  let telemetryPatch = {};
   if (plan.event) {
-    await ingestEvent({
+    const location = plan.event.status === 'DELIVERED' ? truck.destination.name : plan.event.notes;
+    const ingested = await ingestEvent({
       trackingNumber: truck.trackingNumber,
       status: plan.event.status,
-      location: plan.event.status === 'DELIVERED' ? truck.destination.name : plan.event.notes,
+      location,
       notes: plan.event.notes,
       idempotencyKey: `sim-${truck.shipmentId}-${plan.event.seq}`,
       lat: plan.event.position.lat,
       lng: plan.event.position.lng,
     });
+    telemetryPatch = {
+      lastEventAt: ingested.event?.occurredAt ?? new Date(),
+      lastLocation: location,
+    };
   }
   if (plan.truck.phase === TRUCK_PHASES.DELIVERED) {
     state.trucks.delete(truck.shipmentId);
     return;
   }
-  const latest = state.trucks.get(truck.shipmentId);
-  const injectedMidStep = !truck.problem && latest?.problem;
-  const nextTruck = injectedMidStep
-    ? {
-        ...plan.truck,
-        problem: latest.problem,
-        problemReported: latest.problemReported,
-        problemTicksLeft: latest.problemTicksLeft,
-      }
-    : plan.truck;
-  state.trucks.set(truck.shipmentId, nextTruck);
+  const merged = mergeInjectedProblem(truck, { ...plan.truck, ...telemetryPatch });
+  state.trucks.set(truck.shipmentId, merged);
 }
 
 async function stepTruck(truck) {
@@ -128,10 +151,15 @@ async function maybeSpawn() {
   await spawnTruck();
 }
 
+function broadcastSimulationState() {
+  emitRealtimeEvent('simulation:tick', getSimulationState());
+}
+
 async function runTick() {
   if (state.ticking || !state.running) return;
   state.ticking = true;
   state.tickCount += 1;
+  state.lastTickAt = new Date().toISOString();
   try {
     const existingIds = [...state.trucks.keys()];
     await maybeSpawn().catch((err) => {
@@ -140,6 +168,7 @@ async function runTick() {
     maybeTriggerRandomProblem();
     const current = existingIds.map((id) => state.trucks.get(id)).filter(Boolean);
     await Promise.allSettled(current.map(stepTruck));
+    broadcastSimulationState();
   } catch (err) {
     logger.error('Simulation tick failed', { ...LOG_META, message: err.message });
   } finally {
@@ -167,6 +196,7 @@ export function getSimulationState() {
     randomProblems: state.randomProblems,
     tickMs: state.tickMs,
     tickCount: state.tickCount,
+    lastTickAt: state.lastTickAt,
     maxTrucks: MAX_CONCURRENT_TRUCKS,
     trackingPrefix: SIM_TRACKING_PREFIX,
     warehouses: WAREHOUSES,
@@ -185,7 +215,9 @@ export function startSimulation({ randomProblems } = {}) {
     runTick();
     logger.info('Simulation started', { ...LOG_META, tickMs: state.tickMs, speed: state.speed });
   }
-  return getSimulationState();
+  const snapshot = getSimulationState();
+  emitRealtimeEvent('simulation:tick', snapshot);
+  return snapshot;
 }
 
 /** Pauses the engine; trucks keep their in-memory state. Idempotent. */
@@ -194,29 +226,37 @@ export function pauseSimulation() {
   state.timer = null;
   state.running = false;
   logger.info('Simulation paused', LOG_META);
-  return getSimulationState();
+  const snapshot = getSimulationState();
+  emitRealtimeEvent('simulation:tick', snapshot);
+  return snapshot;
 }
 
 export function setSimulationSpeed(multiplier) {
   state.speed = multiplier;
-  return getSimulationState();
+  const snapshot = getSimulationState();
+  emitRealtimeEvent('simulation:tick', snapshot);
+  return snapshot;
 }
 
 /**
  * Injects a problem into a specific truck, or a random eligible one.
- * @throws {NotFoundError} when shipmentId is not an active simulated truck
- * @throws {ConflictError} when no truck can take the problem
  */
 export function injectProblem({ type, shipmentId }) {
   if (shipmentId) {
     const truck = state.trucks.get(shipmentId);
     if (!truck) throw new NotFoundError('Simulated truck not found');
     if (!isEligibleForProblem(truck)) throw new ConflictError('Truck is not moving or already has a problem');
-    return { truck: serializeTruck(applyProblem(truck, type)), state: getSimulationState() };
+    const injected = serializeTruck(applyProblem(truck, type));
+    const snapshot = getSimulationState();
+    emitRealtimeEvent('simulation:tick', snapshot);
+    return { truck: injected, state: snapshot };
   }
   const candidates = [...state.trucks.values()].filter(isEligibleForProblem);
   if (candidates.length === 0) throw new ConflictError('No moving truck available for this problem');
-  return { truck: serializeTruck(applyProblem(pickRandom(candidates), type)), state: getSimulationState() };
+  const injected = serializeTruck(applyProblem(pickRandom(candidates), type));
+  const snapshot = getSimulationState();
+  emitRealtimeEvent('simulation:tick', snapshot);
+  return { truck: injected, state: snapshot };
 }
 
 /** Used by graceful shutdown. */

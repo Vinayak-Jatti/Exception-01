@@ -1,5 +1,5 @@
 import { MapPin } from 'lucide-react';
-import { formatDateTime } from '../../../shared/utils/formatDate.js';
+import { formatTimestamp } from '../../../shared/utils/formatDate.js';
 import { StatusBadge } from './StatusBadge.jsx';
 
 export function ShipmentTimeline({ events }) {
@@ -30,17 +30,17 @@ export function ShipmentTimeline({ events }) {
               <StatusBadge status={event.status} />
               <time
                 dateTime={event.occurredAt}
-                className="font-mono text-xs text-neutral-500"
+                className="font-mono text-xs tabular-nums text-neutral-600"
               >
-                {formatDateTime(event.occurredAt)}
+                {formatTimestamp(event.occurredAt)}
               </time>
             </div>
             <div className="mt-2 flex items-center gap-1.5 text-sm font-medium text-neutral-900">
               <MapPin className="h-3.5 w-3.5 shrink-0 text-neutral-400" aria-hidden="true" />
               <span>{event.location}</span>
               {event.lat != null && event.lng != null && (
-                <span className="font-mono text-xs font-normal text-neutral-400">
-                  ({event.lat.toFixed(2)}, {event.lng.toFixed(2)})
+                <span className="font-mono text-xs font-normal tabular-nums text-neutral-400">
+                  ({event.lat.toFixed(4)}, {event.lng.toFixed(4)})
                 </span>
               )}
             </div>
