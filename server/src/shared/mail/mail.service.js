@@ -46,12 +46,26 @@ async function getTransport() {
   if (env.NODE_ENV === 'test') {
     return nodemailer.createTransport({ jsonTransport: true });
   }
+  if (env.NODE_ENV === 'production' && !env.SMTP_HOST) {
+    throw new Error('SMTP_HOST must be configured in production');
+  }
   if (!cachedTransportPromise) {
     cachedTransportPromise = env.SMTP_HOST
       ? Promise.resolve(createConfiguredSmtpTransport())
       : createDevEtherealTransport();
   }
   return cachedTransportPromise;
+}
+
+/**
+ * Verifies the active mail transport connectivity (without sending an email).
+ */
+export async function verifyMailTransport() {
+  const transport = await getTransport();
+  if (typeof transport.verify === 'function') {
+    return transport.verify();
+  }
+  return true;
 }
 
 async function deliverMail({ to, subject, text, html, category }) {
@@ -64,7 +78,7 @@ async function deliverMail({ to, subject, text, html, category }) {
     html,
   });
 
-  if (env.NODE_ENV !== 'production' && !env.SMTP_HOST) {
+  if (env.NODE_ENV === 'development' && !env.SMTP_HOST) {
     const previewUrl = nodemailer.getTestMessageUrl(info);
     if (previewUrl) {
       logger.info('Development email preview ready', {
