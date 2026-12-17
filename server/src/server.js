@@ -4,6 +4,7 @@ import { SHUTDOWN_TIMEOUT_MS } from './config/constants.js';
 import { connectDb, disconnectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { startAtRiskMonitor, stopAtRiskMonitor } from './features/shipments/index.js';
 import { closeSocket, initSocket } from './shared/realtime/socket.js';
 
 let httpServer = null;
@@ -17,6 +18,7 @@ async function startServer() {
   initSocket(httpServer);
 
   httpServer.listen(env.PORT, () => {
+    startAtRiskMonitor();
     logger.info('Server listening', {
       feature: 'server',
       port: env.PORT,
@@ -40,6 +42,7 @@ async function shutdown(signal) {
   forceTimer.unref();
 
   try {
+    stopAtRiskMonitor();
     await closeSocket();
     if (httpServer) {
       await new Promise((resolve) => {
