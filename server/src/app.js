@@ -22,6 +22,17 @@ export function createApp() {
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(requestIdMiddleware);
 
+  app.get('/', (req, res) => {
+    return sendSuccess(res, {
+      name: 'Dunder Mifflin Supply Chain API',
+      health: '/health',
+      ready: '/ready',
+      api: '/api/v1',
+    });
+  });
+
+  app.get('/favicon.ico', (req, res) => res.status(204).end());
+
   app.get('/health', (req, res) => {
     return sendSuccess(res, {
       status: 'ok',

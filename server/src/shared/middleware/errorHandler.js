@@ -12,7 +12,8 @@ export function errorHandler(err, req, res, next) {
   const code = isOperational ? err.code : 'INTERNAL_ERROR';
   const clientMessage = isOperational ? err.message : 'An unexpected error occurred';
 
-  logger.error(err.message || 'Unhandled error', {
+  const logLevel = statusCode >= 500 ? 'error' : 'warn';
+  logger[logLevel](err.message || 'Unhandled error', {
     requestId,
     feature: req.baseUrl || 'app',
     route: `${req.method} ${req.originalUrl}`,
