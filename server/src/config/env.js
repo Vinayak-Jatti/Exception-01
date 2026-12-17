@@ -77,11 +77,21 @@ const resolvedJwtSecret =
   parsed.data.JWT_SECRET ||
   createHash('sha256').update(`${parsed.data.INGEST_API_KEY}:dm-dev-jwt-secret`).digest('hex');
 
+const baseOrigins = parsed.data.CORS_ORIGIN.split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const corsOrigins = new Set(baseOrigins);
+if (parsed.data.NODE_ENV !== 'production') {
+  for (const origin of baseOrigins) {
+    if (origin.includes('localhost')) corsOrigins.add(origin.replace('localhost', '127.0.0.1'));
+    if (origin.includes('127.0.0.1')) corsOrigins.add(origin.replace('127.0.0.1', 'localhost'));
+  }
+}
+
 export const env = Object.freeze({
   ...parsed.data,
   JWT_SECRET: resolvedJwtSecret,
   AUTH_DEMO_MODE: parsed.data.AUTH_DEMO_MODE === 'true',
-  CORS_ORIGINS: parsed.data.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
+  CORS_ORIGINS: Array.from(corsOrigins),
 });
