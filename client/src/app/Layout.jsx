@@ -2,6 +2,7 @@ import { Link, NavLink } from 'react-router-dom';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Ledger', end: true },
+  { to: '/inventory', label: 'Inventory', end: false },
   { to: '/simulation', label: 'Live Map', end: false },
 ];
 
