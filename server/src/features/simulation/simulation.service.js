@@ -86,7 +86,17 @@ async function commitStep(truck) {
     state.trucks.delete(truck.shipmentId);
     return;
   }
-  state.trucks.set(truck.shipmentId, plan.truck);
+  const latest = state.trucks.get(truck.shipmentId);
+  const injectedMidStep = !truck.problem && latest?.problem;
+  const nextTruck = injectedMidStep
+    ? {
+        ...plan.truck,
+        problem: latest.problem,
+        problemReported: latest.problemReported,
+        problemTicksLeft: latest.problemTicksLeft,
+      }
+    : plan.truck;
+  state.trucks.set(truck.shipmentId, nextTruck);
 }
 
 async function stepTruck(truck) {
