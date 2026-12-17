@@ -7,6 +7,8 @@ let cachedTransportPromise = null;
 
 function createConfiguredSmtpTransport() {
   return nodemailer.createTransport({
+    pool: true,
+    maxConnections: 3,
     host: env.SMTP_HOST,
     port: env.SMTP_PORT || 587,
     secure: env.SMTP_PORT === 465,
