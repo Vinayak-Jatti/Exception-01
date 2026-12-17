@@ -7,6 +7,7 @@ let socketInstance = null;
 export function getSocket() {
   if (!socketInstance) {
     socketInstance = io(SOCKET_URL, {
+      withCredentials: true,
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,
@@ -15,4 +16,19 @@ export function getSocket() {
     });
   }
   return socketInstance;
+}
+
+export function reconnectSocket() {
+  const socket = getSocket();
+  if (socket.connected) {
+    socket.disconnect();
+  }
+  socket.connect();
+}
+
+export function disconnectSocket() {
+  if (socketInstance) {
+    socketInstance.disconnect();
+    socketInstance = null;
+  }
 }

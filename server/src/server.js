@@ -4,6 +4,7 @@ import { SHUTDOWN_TIMEOUT_MS } from './config/constants.js';
 import { connectDb, disconnectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { authenticateSocketHandshake } from './features/auth/index.js';
 import { startAtRiskMonitor, stopAtRiskMonitor } from './features/shipments/index.js';
 import { stopSimulation } from './features/simulation/index.js';
 import { closeSocket, initSocket } from './shared/realtime/socket.js';
@@ -16,7 +17,7 @@ async function startServer() {
 
   const app = createApp();
   httpServer = http.createServer(app);
-  initSocket(httpServer);
+  initSocket(httpServer, { verifyHandshake: authenticateSocketHandshake });
 
   httpServer.listen(env.PORT, () => {
     startAtRiskMonitor();
