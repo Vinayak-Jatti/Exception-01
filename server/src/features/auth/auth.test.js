@@ -174,8 +174,20 @@ vi.mock('../shipments/shipments.model.js', () => ({
       select: () => ({ sort: () => ({ skip: () => ({ limit: () => ({ lean: async () => [] }) }) }) }),
     })),
     countDocuments: vi.fn(async () => 0),
+    aggregate: vi.fn(async () => []),
   },
   ShipmentEvent: { create: vi.fn(async (d) => ({ ...d, toObject: () => d })) },
+}));
+
+vi.mock('../inventory/inventory.model.js', () => ({
+  Product: {},
+  InventoryItem: {
+    find: vi.fn(() => ({
+      populate: () => ({
+        lean: async () => [],
+      }),
+    })),
+  },
 }));
 
 const { createApp } = await import('../../app.js');
@@ -331,6 +343,12 @@ describe('Auth & RBAC feature', () => {
 
     const readOk = await request(app).get('/api/v1/shipments').set('Cookie', viewerCookie);
     expect(readOk.status).toBe(200);
+
+    const invUnauth = await request(app).get('/api/v1/inventory');
+    expect(invUnauth.status).toBe(401);
+
+    const invOk = await request(app).get('/api/v1/inventory').set('Cookie', viewerCookie);
+    expect(invOk.status).toBe(200);
 
     const writeBlocked = await request(app)
       .post('/api/v1/shipments')

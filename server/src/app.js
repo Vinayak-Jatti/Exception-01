@@ -6,6 +6,7 @@ import { API_PREFIX, JSON_BODY_LIMIT } from './config/constants.js';
 import { isDbReady } from './config/db.js';
 import { env } from './config/env.js';
 import { authRouter, usersRouter } from './features/auth/index.js';
+import { inventoryRouter } from './features/inventory/index.js';
 import { shipmentsRouter } from './features/shipments/index.js';
 import { simulationRouter } from './features/simulation/index.js';
 import { NotFoundError } from './shared/errors/AppError.js';
@@ -69,6 +70,7 @@ export function createApp() {
   app.use(`${API_PREFIX}/users`, usersRouter);
   app.use(`${API_PREFIX}/shipments`, shipmentsRouter);
   app.use(`${API_PREFIX}/simulation`, simulationRouter);
+  app.use(`${API_PREFIX}/inventory`, inventoryRouter);
 
   app.use((req, _res, next) => {
     next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));

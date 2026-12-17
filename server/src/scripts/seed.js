@@ -2,6 +2,7 @@ import { connectDb, disconnectDb } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { DEMO_USERS, User, hashPassword } from '../features/auth/index.js';
+import { InventoryItem, Product } from '../features/inventory/inventory.model.js';
 import { Shipment, ShipmentEvent } from '../features/shipments/shipments.model.js';
 
 const PRODUCTS = [
@@ -10,6 +11,17 @@ const PRODUCTS = [
   'Cardstock Ivory 110lb',
   'Legal Size Paper 8.5x14',
   'Glossy Brochure Stock',
+];
+
+const INVENTORY_CATALOG = [
+  { sku: 'DM-PAP-A4', name: 'Dunder Copy Paper A4 (Case)', leadTimeDays: 4, onHand: 420, safetyStock: 100, dailyDemand: 40 },
+  { sku: 'DM-BON-80', name: 'Recycled 80GSM Bond Paper', leadTimeDays: 5, onHand: 180, safetyStock: 80, dailyDemand: 30 },
+  { sku: 'DM-CRD-110', name: 'Cardstock Ivory 110lb', leadTimeDays: 6, onHand: 165, safetyStock: 60, dailyDemand: 25 },
+  { sku: 'DM-LEG-85', name: 'Legal Size Paper 8.5x14', leadTimeDays: 4, onHand: 310, safetyStock: 75, dailyDemand: 22 },
+  { sku: 'DM-GLS-BR', name: 'Glossy Brochure Stock', leadTimeDays: 5, onHand: 45, safetyStock: 60, dailyDemand: 18 },
+  { sku: 'DM-THM-RL', name: 'Thermal Invoice Rolls (Box)', leadTimeDays: 3, onHand: 220, safetyStock: 50, dailyDemand: 20 },
+  { sku: 'DM-ENV-10', name: 'Envelopes #10 Security (Box)', leadTimeDays: 4, onHand: 85, safetyStock: 45, dailyDemand: 16 },
+  { sku: 'DM-KRF-TP', name: 'Kraft Packaging Tape (Pack)', leadTimeDays: 5, onHand: 24, safetyStock: 40, dailyDemand: 15 },
 ];
 
 const CARRIERS = [
@@ -66,7 +78,7 @@ function buildSeedShipments() {
       carrier: CARRIERS[i % CARRIERS.length],
       status,
       lastEventAt,
-      isAtRisk: false,
+      isAtRisk: isSilent,
       product: PRODUCTS[i % PRODUCTS.length],
       quantity: 25 + ((i * 10) % 200),
       eta,
@@ -77,6 +89,25 @@ function buildSeedShipments() {
       isSilent,
     });
   }
+
+  // Delayed & At-Risk restock shipment for Kraft Packaging Tape (leaves incoming=0 -> CRITICAL)
+  items.push({
+    trackingNumber: 'DM-1021',
+    origin: 'Peenya Logistics Hub, Bengaluru, KA',
+    destination: 'Mysuru, Karnataka',
+    carrier: 'Kaveri Freight Lines',
+    status: 'DELAYED',
+    lastEventAt: new Date(now - silentOffsetMs),
+    isAtRisk: true,
+    product: 'Kraft Packaging Tape (Pack)',
+    quantity: 120,
+    eta: new Date(now + 12 * 3600 * 1000),
+    supplierId: null,
+    deletedAt: null,
+    lat: 12.715,
+    lng: 77.2813,
+    isSilent: true,
+  });
 
   return items;
 }
@@ -109,6 +140,45 @@ async function seedDemoUsers() {
     }
   }
   return seededUsers;
+}
+
+async function seedInventory() {
+  let upsertedProducts = 0;
+  let upsertedInventory = 0;
+
+  for (const entry of INVENTORY_CATALOG) {
+    const productRes = await Product.updateOne(
+      { sku: entry.sku },
+      {
+        $setOnInsert: {
+          sku: entry.sku,
+          name: entry.name,
+          leadTimeDays: entry.leadTimeDays,
+          deletedAt: null,
+        },
+      },
+      { upsert: true }
+    );
+    if (productRes.upsertedCount > 0) upsertedProducts += 1;
+
+    const product = await Product.findOne({ sku: entry.sku }).select('_id').lean();
+    const invRes = await InventoryItem.updateOne(
+      { product: product._id },
+      {
+        $setOnInsert: {
+          product: product._id,
+          onHand: entry.onHand,
+          safetyStock: entry.safetyStock,
+          dailyDemand: entry.dailyDemand,
+          deletedAt: null,
+        },
+      },
+      { upsert: true }
+    );
+    if (invRes.upsertedCount > 0) upsertedInventory += 1;
+  }
+
+  return { upsertedProducts, upsertedInventory };
 }
 
 async function seed() {
@@ -177,12 +247,15 @@ async function seed() {
     }
   }
 
-  logger.info('Seed completed (Bengaluru / Karnataka)', {
+  const invStats = await seedInventory();
+
+  logger.info('Seed completed (Bengaluru / Karnataka + Inventory + Auth)', {
     feature: 'scripts',
-    totalRecords: records.length,
+    totalShipments: records.length,
     updatedShipments,
     upsertedEvents,
     demoUsers: seededUsers,
+    ...invStats,
   });
 
   await disconnectDb();

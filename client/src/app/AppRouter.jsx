@@ -10,6 +10,7 @@ import {
   SignupPage,
   VerifyEmailPage,
 } from '../features/auth/index.js';
+import { InventoryPage } from '../features/inventory/index.js';
 import { ShipmentDetailPage, ShipmentsPage } from '../features/shipments/index.js';
 import { MapPage } from '../features/simulation/index.js';
 import { Skeleton } from '../shared/ui/Skeleton.jsx';
@@ -45,6 +46,7 @@ export function AppRouter() {
               }
             >
               <Route path="/" element={<ShipmentsPage />} />
+              <Route path="/inventory" element={<InventoryPage />} />
               <Route path="/shipments/:id" element={<ShipmentDetailPage />} />
               <Route path="/simulation" element={<MapPage />} />
             </Route>
