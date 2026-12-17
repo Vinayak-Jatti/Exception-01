@@ -1,11 +1,31 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
-  server: {
-    port: 5173,
-    strictPort: true,
-  },
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+export default defineConfig(({ mode }) => {
+  // Reads the root .env inside the Node dev server only. INGEST_API_KEY is
+  // injected by the proxy and never shipped in the browser bundle.
+  const serverEnv = loadEnv(mode, rootDir, '');
+  const apiTarget = `http://localhost:${serverEnv.PORT || 5000}`;
+
+  return {
+    envDir: rootDir,
+    plugins: [react(), tailwindcss()],
+    server: {
+      port: 5173,
+      strictPort: true,
+      proxy: {
+        '/sim-api': {
+          target: apiTarget,
+          changeOrigin: true,
+          rewrite: (requestPath) => requestPath.replace(/^\/sim-api/, '/api/v1/simulation'),
+          headers: { 'x-api-key': serverEnv.INGEST_API_KEY || '' },
+        },
+      },
+    },
+  };
 });

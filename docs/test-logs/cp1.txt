@@ -1,0 +1,24 @@
+﻿
+ RUN  v2.1.9 D:/PROJECTS/Exception/server
+
+ ✓ src/features/simulation/simulation.test.js (7 tests) 29ms
+ ✓ src/features/shipments/shipments.test.js (5 tests) 356ms
+
+ Test Files  2 passed (2)
+      Tests  12 passed (12)
+   Start at  14:00:06
+   Duration  9.08s (transform 711ms, setup 0ms, collect 5.11s, tests 384ms, environment 2ms, prepare 1.16s)
+
+
+--- LIVE E2E VERIFICATION LOG (2026-12-17) ---
+[PASS] GET /health - HTTP 200
+[PASS] GET /ready - HTTP 200, db=connected
+[PASS] Client SPA (http://localhost:5173/) - HTTP 200
+[PASS] Client /sim-api/state proxy - HTTP 200
+[PASS] Simulator + Live Socket.io emit - Received 1 live shipment:event payload (DM-1013)
+[PASS] Duplicate idempotencyKey ignored - 1st=201 (dup=false), 2nd=200 (dup=true), socketEmits=1
+[PASS] DELIVERED shipment rejects event with 409 - HTTP 409
+[PASS] Simulation truck spawn & movement - SIM-MXRAQ9RL3X moved to progress=8.0% (42.68543, -71.56406)
+[PASS] Simulation inject SILENT - HTTP 200, truck=SIM-MXRAQ9RL3X
+[PASS] SILENT truck triggers live At Risk over Socket.io - Socket shipment:updated received isAtRisk=true for SIM-MXRAQ9RL3X
+SUMMARY: 10/10 live checks passed.

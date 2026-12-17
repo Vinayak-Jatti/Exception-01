@@ -2,12 +2,12 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 export async function apiRequest(path, options = {}) {
-  const { signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {}, ...rest } = options;
+  const { signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {}, baseUrl = API_BASE_URL, ...rest } = options;
 
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const combinedSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...rest,
     headers: {
       'Content-Type': 'application/json',

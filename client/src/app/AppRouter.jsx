@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ShipmentDetailPage, ShipmentsPage } from '../features/shipments/index.js';
+import { MapPage } from '../features/simulation/index.js';
 import { Skeleton } from '../shared/ui/Skeleton.jsx';
 import { Layout } from './Layout.jsx';
 
@@ -21,6 +22,7 @@ export function AppRouter() {
           <Routes>
             <Route path="/" element={<ShipmentsPage />} />
             <Route path="/shipments/:id" element={<ShipmentDetailPage />} />
+            <Route path="/simulation" element={<MapPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
