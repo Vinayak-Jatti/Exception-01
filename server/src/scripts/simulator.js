@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { connectDb, disconnectDb } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { Shipment } from '../features/shipments/shipments.model.js';
 
 const BASE_URL = `http://localhost:${env.PORT}/api/v1/shipments`;
 const INTERVAL_MS = 4000;
@@ -26,18 +28,16 @@ const HUBS = [
 ];
 
 async function fetchActiveShipments() {
-  const res = await fetch(`${BASE_URL}?limit=20`, {
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
+  await connectDb();
+  const docs = await Shipment.find({
+    deletedAt: null,
+    status: { $ne: 'DELIVERED' },
+  })
+    .select('trackingNumber status destination')
+    .limit(20)
+    .lean();
 
-  if (!res.ok) {
-    throw new Error(`Failed to fetch shipments: HTTP ${res.status}`);
-  }
-
-  const body = await res.json();
-  return (body.data || []).filter(
-    (s) => s.status !== 'DELIVERED' && !SILENT_TRACKING_NUMBERS.has(s.trackingNumber)
-  );
+  return docs.filter((s) => !SILENT_TRACKING_NUMBERS.has(s.trackingNumber));
 }
 
 async function postEvent(shipment) {
@@ -94,6 +94,7 @@ const isOnce = process.argv.includes('--once');
 async function main() {
   if (isOnce) {
     await tick();
+    await disconnectDb();
     return;
   }
 

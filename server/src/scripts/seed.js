@@ -1,6 +1,7 @@
 import { connectDb, disconnectDb } from '../config/db.js';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
+import { DEMO_USERS, User, hashPassword } from '../features/auth/index.js';
 import { Shipment, ShipmentEvent } from '../features/shipments/shipments.model.js';
 
 const PRODUCTS = [
@@ -80,8 +81,39 @@ function buildSeedShipments() {
   return items;
 }
 
+async function seedDemoUsers() {
+  let seededUsers = 0;
+  for (const spec of DEMO_USERS) {
+    const rawPassword = env[spec.envKey] || spec.fallback;
+    const passwordHash = await hashPassword(rawPassword);
+    const res = await User.updateOne(
+      { email: spec.email },
+      {
+        $set: {
+          role: spec.role,
+          emailVerified: true,
+          isDemoUser: true,
+          passwordHash,
+          failedAttempts: 0,
+          lockUntil: null,
+        },
+        $setOnInsert: {
+          email: spec.email,
+          tokenVersion: 0,
+        },
+      },
+      { upsert: true }
+    );
+    if (res.upsertedCount > 0 || res.modifiedCount > 0) {
+      seededUsers += 1;
+    }
+  }
+  return seededUsers;
+}
+
 async function seed() {
   await connectDb();
+  const seededUsers = await seedDemoUsers();
   const records = buildSeedShipments();
   let updatedShipments = 0;
   let upsertedEvents = 0;
@@ -150,6 +182,7 @@ async function seed() {
     totalRecords: records.length,
     updatedShipments,
     upsertedEvents,
+    demoUsers: seededUsers,
   });
 
   await disconnectDb();

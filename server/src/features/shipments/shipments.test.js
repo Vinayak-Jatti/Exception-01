@@ -10,8 +10,29 @@ vi.mock('../../config/env.js', () => ({
     CORS_ORIGINS: ['http://localhost:5173'],
     AT_RISK_THRESHOLD_MINUTES: 15,
     INGEST_API_KEY: 'test-ingest-api-key',
+    JWT_SECRET: 'test-jwt-secret-at-least-32-characters-long',
+    CLIENT_URL: 'http://localhost:5173',
+    AUTH_DEMO_MODE: false,
     LOG_LEVEL: 'error',
   },
+}));
+
+vi.mock('../auth/auth.model.js', () => ({
+  User: {
+    findById: vi.fn((id) => ({
+      select: () => ({
+        lean: async () => ({
+          _id: id,
+          email: 'ops@dundermifflin.com',
+          role: 'OPS_MANAGER',
+          emailVerified: true,
+          tokenVersion: 0,
+        }),
+      }),
+    })),
+  },
+  VerificationToken: {},
+  AuditLog: { create: vi.fn() },
 }));
 
 const emitMock = vi.fn();
@@ -112,8 +133,14 @@ vi.mock('./shipments.model.js', () => ({
 }));
 
 const { createApp } = await import('../../app.js');
+const { signSessionJwt, SESSION_COOKIE_NAME } = await import('../auth/index.js');
 const app = createApp();
 const API_KEY = 'test-ingest-api-key';
+const opsCookie = `${SESSION_COOKIE_NAME}=${signSessionJwt({
+  userId: '507f1f77bcf86cd799439011',
+  role: 'OPS_MANAGER',
+  tokenVersion: 0,
+})}`;
 
 describe('Shipments feature', () => {
   beforeEach(() => {
@@ -135,12 +162,18 @@ describe('Shipments feature', () => {
   });
 
   it('creates a shipment via POST /api/v1/shipments (201) and validates input (400)', async () => {
-    const badRes = await request(app).post('/api/v1/shipments').send({
-      trackingNumber: 'A',
-    });
+    const badRes = await request(app)
+      .post('/api/v1/shipments')
+      .set('Cookie', opsCookie)
+      .send({
+        trackingNumber: 'A',
+      });
     expect(badRes.status).toBe(400);
 
-    const okRes = await request(app).post('/api/v1/shipments').send({
+    const okRes = await request(app)
+      .post('/api/v1/shipments')
+      .set('Cookie', opsCookie)
+      .send({
       trackingNumber: 'DM-2001',
       origin: 'Scranton, PA',
       destination: 'New York, NY',

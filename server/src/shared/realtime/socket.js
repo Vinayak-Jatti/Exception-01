@@ -4,7 +4,7 @@ import { logger } from '../../config/logger.js';
 
 let ioInstance = null;
 
-export function initSocket(httpServer) {
+export function initSocket(httpServer, options = {}) {
   ioInstance = new Server(httpServer, {
     cors: {
       origin: env.CORS_ORIGINS,
@@ -12,6 +12,10 @@ export function initSocket(httpServer) {
       credentials: true,
     },
   });
+
+  if (typeof options.verifyHandshake === 'function') {
+    ioInstance.use(options.verifyHandshake);
+  }
 
   ioInstance.on('connection', (socket) => {
     logger.debug('Socket client connected', {
