@@ -1,0 +1,25 @@
+﻿
+ RUN  v2.1.9 D:/PROJECTS/Exception/server
+
+ ✓ src/features/simulation/simulation.test.js (7 tests) 16ms
+ ✓ src/features/shipments/shipments.test.js (5 tests) 226ms
+ ✓ src/features/auth/auth.test.js (5 tests) 1434ms
+   ✓ Auth & RBAC feature > signs up, stores hashed OTP (never plaintext), verifies email, logs in with OTP, and sets httpOnly cookie 318ms
+   ✓ Auth & RBAC feature > locks account for 15 minutes after 5 failed password attempts and uses generic messages for unknown emails 525ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  16:07:56
+   Duration  6.58s (transform 769ms, setup 0ms, collect 7.09s, tests 1.68s, environment 2ms, prepare 1.08s)
+
+
+--- LIVE AUTH E2E VERIFICATION LOG (2026-12-17) ---
+[PASS] Unauthenticated GET /api/v1/shipments -> 401 - HTTP 401
+[PASS] Unauthenticated Socket.io handshake rejected - connect_error=UNAUTHORIZED
+[PASS] Demo VIEWER login sets HttpOnly SameSite=Lax cookie - HTTP 200, role=VIEWER
+[PASS] Authenticated Socket.io handshake with cookie succeeds - connected=true
+[PASS] VIEWER GET /api/v1/shipments -> 200 - HTTP 200
+[PASS] VIEWER POST /api/v1/shipments -> 403 - HTTP 403
+[PASS] x-api-key POST /api/v1/shipments/events works without cookie - HTTP 200
+[PASS] Vite /sim-api/state proxy enforces cookie auth (401 -> 200) - unauth=401, auth=200
+AUTH E2E SUMMARY: 8/8 passed.

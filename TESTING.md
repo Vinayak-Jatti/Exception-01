@@ -29,3 +29,33 @@ Raw unit/integration test output is archived at [`docs/test-logs/cp1.txt`](./doc
 ### 3. Bugs Caught & Fixed During Live Verification
 - **Mid-Tick Problem Injection Race (`server/src/features/simulation/simulation.service.js`)**: When `POST /api/v1/simulation/inject` arrived during an in-flight `await ingestEvent(...)` network round-trip to MongoDB Atlas (~600–800ms), `commitStep` previously wrote back its pre-await `plan.truck` snapshot (`problem: null`), clearing the newly injected `SILENT` flag. Fixed minimally by preserving `latest.problem` if injected while `ingestEvent` was awaiting. Re-verified end-to-end (`10/10` live checks passed).
 - **Non-JSON / SPA Fallback Null Dereference (`client/src/shared/lib/apiClient.js` & `client/vite.config.js`)**: When Vite missed a `vite.config.js` reload across a rapid branch switch, `/sim-api/state` fell back to Vite's `200 text/html` SPA `index.html`, causing `response.json().catch(() => null)` to return `null` and throw `can't access property "data", result is null`. Fixed by sending `Accept: application/json`, enforcing `{ data }` envelope validation in `apiRequest` (never returning `null`), adding `/sim-api` to `preview.proxy`, and adding defensive optional chaining across all data hooks. Re-verified live (`HTTP 200`, `Content-Type: application/json`).
+
+---
+
+## Auth & RBAC Verification (`member/vinayak-auth`, 2026-12-17)
+
+Raw Vitest and live E2E verification output is archived at [`docs/test-logs/auth.txt`](./docs/test-logs/auth.txt).
+
+### 1. Automated Auth & RBAC Suite (Vitest + Supertest)
+- **Command**: `cd server && npx vitest run`
+- **Result**: **PASS** (`3` test files, `17/17` tests passed)
+  - `src/features/auth/auth.test.js` (5/5):
+    - Signup stores Argon2id `passwordHash` and SHA-256 hashed OTP (never plaintext), verifies email, completes 2FA login OTP, sets `HttpOnly` session cookie, and returns `GET /api/v1/auth/me` without `passwordHash`.
+    - Wrong OTP increments `attempts` and returns `401`; expired OTP is rejected with `401`.
+    - 5 failed password attempts trigger 15-minute lockout (`ACCOUNT_LOCKED` audit entry) and generic identical error messages for unknown vs known emails; `/forgot-password` returns identical generic response.
+    - Unauthenticated `GET /api/v1/shipments` returns `401`; `VIEWER` gets `200` on reads and `403` on writes/simulation control; `ADMIN` updates role via `PATCH /api/v1/users/:id/role`.
+    - Password reset stores token hashed (SHA-256), increments `User.tokenVersion`, and immediately rejects prior session cookies with `401`.
+
+### 2. Live Auth, Socket.io & Proxy E2E Checks (`AUTH_DEMO_MODE=true`)
+
+| Check | Status | Observed Result |
+| :--- | :--- | :--- |
+| `npm run seed` (Demo Users) | **PASS** | Seeded 4 pre-verified demo users (`admin`, `ops`, `warehouse`, `viewer`) + 20 Karnataka shipments. |
+| Unauthenticated `GET /api/v1/shipments` | **PASS** | `HTTP 401` (`UNAUTHORIZED`). |
+| Unauthenticated Socket.io Handshake | **PASS** | Rejected with `connect_error=UNAUTHORIZED`. |
+| Demo `VIEWER` Login Cookie | **PASS** | `HTTP 200` (`otpRequired=false`), sets `HttpOnly; SameSite=Lax` cookie. |
+| Authenticated Socket.io Handshake | **PASS** | Connected cleanly (`connected=true`) using session cookie. |
+| RBAC Read vs Write (`VIEWER`) | **PASS** | `GET /api/v1/shipments` -> `HTTP 200`; `POST /api/v1/shipments` -> `HTTP 403`. |
+| Carrier `x-api-key` Ingestion | **PASS** | `POST /api/v1/shipments/events` succeeded (`HTTP 200`) without session cookie. |
+| Vite `/sim-api/state` Proxy Cookie Auth | **PASS** | `401` without cookie -> `200` with session cookie forwarded through Vite proxy. |
+| Client Production Build (`vite build`) | **PASS** | Built cleanly in `6.05s` with lazy-loaded auth pages (`Signup`, `VerifyEmail`, `Login`, `LoginOtp`, `ForgotPassword`, `ResetPassword`). |

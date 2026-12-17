@@ -1,9 +1,11 @@
+import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { API_PREFIX, JSON_BODY_LIMIT } from './config/constants.js';
 import { isDbReady } from './config/db.js';
 import { env } from './config/env.js';
+import { authRouter, usersRouter } from './features/auth/index.js';
 import { inventoryRouter } from './features/inventory/index.js';
 import { shipmentsRouter } from './features/shipments/index.js';
 import { simulationRouter } from './features/simulation/index.js';
@@ -22,21 +24,22 @@ export function createApp() {
       credentials: true,
     })
   );
+  app.use(cookieParser());
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(requestIdMiddleware);
 
-  app.get('/', (req, res) => {
+  app.get('/', (_req, res) => {
     return sendSuccess(res, {
       name: 'Dunder Mifflin Supply Chain API',
       health: '/health',
       ready: '/ready',
-      api: '/api/v1',
+      api: API_PREFIX,
     });
   });
 
-  app.get('/favicon.ico', (req, res) => res.status(204).end());
+  app.get('/favicon.ico', (_req, res) => res.status(204).end());
 
-  app.get('/health', (req, res) => {
+  app.get('/health', (_req, res) => {
     return sendSuccess(res, {
       status: 'ok',
       uptimeSeconds: Math.round(process.uptime()),
@@ -44,9 +47,8 @@ export function createApp() {
     });
   });
 
-  app.get('/ready', (req, res) => {
-    const dbReady = isDbReady();
-    if (!dbReady) {
+  app.get('/ready', (_req, res) => {
+    if (!isDbReady()) {
       return res.status(503).json({
         data: null,
         error: {
@@ -64,11 +66,13 @@ export function createApp() {
     });
   });
 
+  app.use(`${API_PREFIX}/auth`, authRouter);
+  app.use(`${API_PREFIX}/users`, usersRouter);
   app.use(`${API_PREFIX}/shipments`, shipmentsRouter);
   app.use(`${API_PREFIX}/simulation`, simulationRouter);
   app.use(`${API_PREFIX}/inventory`, inventoryRouter);
 
-  app.use((req, res, next) => {
+  app.use((req, _res, next) => {
     next(new NotFoundError(`Route not found: ${req.method} ${req.originalUrl}`));
   });
 

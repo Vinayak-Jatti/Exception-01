@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowUpRight, Search } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDebounce } from '../../../shared/hooks/useDebounce.js';
@@ -6,6 +6,8 @@ import { EmptyState } from '../../../shared/ui/EmptyState.jsx';
 import { ErrorState } from '../../../shared/ui/ErrorState.jsx';
 import { Skeleton } from '../../../shared/ui/Skeleton.jsx';
 import { formatTimestamp } from '../../../shared/utils/formatDate.js';
+import { useAuth } from '../../auth/index.js';
+import { CreateShipmentForm } from '../components/CreateShipmentForm.jsx';
 import { ShipmentTable } from '../components/ShipmentTable.jsx';
 import { useShipments } from '../hooks/useShipments.js';
 
@@ -142,6 +144,8 @@ function PaginationBar({ page, totalPages, onPage }) {
 }
 
 export default function ShipmentsPage() {
+  const { can } = useAuth();
+  const [showCreate, setShowCreate] = useState(false);
   const [searchInput, setSearchInput] = useState('');
   const [status, setStatus] = useState('');
   const [atRiskOnly, setAtRiskOnly] = useState(false);
@@ -196,6 +200,16 @@ export default function ShipmentsPage() {
             />
             {socketConnected ? 'SOCKET LIVE' : 'CONNECTING'}
           </span>
+          {can('shipment:create') && (
+            <button
+              type="button"
+              onClick={() => setShowCreate((prev) => !prev)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 text-xs font-medium text-neutral-900 transition-colors hover:bg-neutral-100"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New Shipment
+            </button>
+          )}
           <Link
             to="/simulation"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-neutral-950 bg-neutral-950 px-3.5 text-xs font-medium text-white transition-colors hover:bg-neutral-800"
@@ -205,6 +219,16 @@ export default function ShipmentsPage() {
           </Link>
         </div>
       </div>
+
+      {showCreate && can('shipment:create') && (
+        <CreateShipmentForm
+          onCreated={() => {
+            setShowCreate(false);
+            refetch();
+          }}
+          onCancel={() => setShowCreate(false)}
+        />
+      )}
 
       <KpiLedger
         total={meta.total}
