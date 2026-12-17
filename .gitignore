@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Build Outputs
+dist/
+build/
+client/dist/
+server/dist/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Coverage & Test Artifacts
+coverage/
+.vitest/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
