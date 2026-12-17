@@ -1,0 +1,123 @@
+.sim-map-frame .leaflet-container {
+  font-family: var(--font-sans);
+  background: #f3f4f6;
+  z-index: 10;
+}
+
+.sim-map-frame .leaflet-tile-pane {
+  filter: grayscale(0.65) contrast(1.04) brightness(1.02);
+}
+
+.sim-marker {
+  transition: transform 1.8s linear;
+}
+
+.leaflet-zoom-anim .sim-marker {
+  transition: none;
+}
+
+.sim-truck-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+}
+
+.sim-truck-png {
+  width: 40px;
+  height: 40px;
+  display: block;
+  transition: transform 320ms ease-out;
+  user-select: none;
+  pointer-events: none;
+}
+
+.sim-truck-wrap--selected::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 9999px;
+  border: 2px solid #0a0a0a;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.sim-truck-wrap--risk::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 2.5px solid var(--truck-color);
+  animation: simPulse 1.4s ease-out infinite;
+}
+
+@keyframes simPulse {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.sim-warehouse-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sim-warehouse {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #0a0a0a;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(10, 10, 10, 0.28);
+}
+
+.sim-warehouse-tag {
+  margin-left: 4px;
+  white-space: nowrap;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(10, 10, 10, 0.14);
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: #0a0a0a;
+  box-shadow: 0 1px 3px rgba(10, 10, 10, 0.08);
+}
+
+.sim-city {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2.5px solid #334155;
+  box-shadow: 0 1px 4px rgba(10, 10, 10, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-marker,
+  .sim-truck-png {
+    transition: none;
+  }
+
+  .sim-truck-wrap--risk::after {
+    animation: none;
+    transform: scale(1.15);
+    opacity: 0.75;
+  }
+}
