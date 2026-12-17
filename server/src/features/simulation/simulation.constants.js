@@ -1,19 +1,19 @@
 export const WAREHOUSES = Object.freeze([
-  { id: 'WH-SCR', name: 'Scranton Warehouse, PA', lat: 41.4089, lng: -75.6624 },
-  { id: 'WH-UTI', name: 'Utica Warehouse, NY', lat: 43.1009, lng: -75.2327 },
-  { id: 'WH-NSH', name: 'Nashua Warehouse, NH', lat: 42.7654, lng: -71.4676 },
-  { id: 'WH-AKR', name: 'Akron Warehouse, OH', lat: 41.0814, lng: -81.519 },
+  { id: 'WH-BLR-WF', name: 'Whitefield Hub, Bengaluru, KA', shortName: 'Whitefield', lat: 12.9698, lng: 77.75 },
+  { id: 'WH-BLR-PN', name: 'Peenya Logistics Hub, Bengaluru, KA', shortName: 'Peenya', lat: 13.0285, lng: 77.5197 },
+  { id: 'WH-BLR-EC', name: 'Electronic City Depot, Bengaluru, KA', shortName: 'Electronic City', lat: 12.8452, lng: 77.6602 },
+  { id: 'WH-BLR-YH', name: 'Yelahanka Freight Park, Bengaluru, KA', shortName: 'Yelahanka', lat: 13.1007, lng: 77.5963 },
 ]);
 
 export const DESTINATION_CITIES = Object.freeze([
-  { id: 'NYC', name: 'New York, NY', lat: 40.7128, lng: -74.006 },
-  { id: 'PHL', name: 'Philadelphia, PA', lat: 39.9526, lng: -75.1652 },
-  { id: 'BOS', name: 'Boston, MA', lat: 42.3601, lng: -71.0589 },
-  { id: 'PIT', name: 'Pittsburgh, PA', lat: 40.4406, lng: -79.9959 },
-  { id: 'BUF', name: 'Buffalo, NY', lat: 42.8864, lng: -78.8784 },
-  { id: 'BAL', name: 'Baltimore, MD', lat: 39.2904, lng: -76.6122 },
-  { id: 'HFD', name: 'Hartford, CT', lat: 41.7658, lng: -72.6734 },
-  { id: 'CLE', name: 'Cleveland, OH', lat: 41.4993, lng: -81.6944 },
+  { id: 'MYS', name: 'Mysuru, Karnataka', lat: 12.2958, lng: 76.6394 },
+  { id: 'MNG', name: 'Mangaluru, Karnataka', lat: 12.9141, lng: 74.856 },
+  { id: 'HUB', name: 'Hubballi-Dharwad, Karnataka', lat: 15.3647, lng: 75.124 },
+  { id: 'BLG', name: 'Belagavi, Karnataka', lat: 15.8497, lng: 74.4977 },
+  { id: 'TUM', name: 'Tumakuru, Karnataka', lat: 13.3379, lng: 77.1173 },
+  { id: 'SHM', name: 'Shivamogga, Karnataka', lat: 13.9299, lng: 75.5681 },
+  { id: 'DVG', name: 'Davanagere, Karnataka', lat: 14.4644, lng: 75.9218 },
+  { id: 'HSN', name: 'Hassan, Karnataka', lat: 13.0068, lng: 76.0996 },
 ]);
 
 export const PROBLEM_TYPES = Object.freeze(['DELAY', 'BREAKDOWN', 'SILENT']);
@@ -43,10 +43,15 @@ export const BREAKDOWN_TICKS = 8;
 export const ARRIVAL_CHANCE_PER_TICK = 0.3;
 export const RANDOM_PROBLEM_CHANCE_PER_TICK = 0.05;
 
-export const SIM_CARRIERS = Object.freeze(['Dunder Freight', 'Scranton Express', 'Keystone Logistics']);
+export const SIM_CARRIERS = Object.freeze([
+  'Namma Bengaluru Express',
+  'Kaveri Freight Lines',
+  'Deccan Supply Logistics',
+]);
+
 export const SIM_PRODUCTS = Object.freeze([
   'Dunder Copy Paper A4 (Case)',
-  'Recycled 20lb Bond Paper',
+  'Recycled 80GSM Bond Paper',
   'Cardstock Ivory 110lb',
-  'Legal Size Paper 8.5x14',
+  'Thermal Invoice Rolls (Box)',
 ]);

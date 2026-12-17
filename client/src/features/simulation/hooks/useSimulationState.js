@@ -3,11 +3,17 @@ import { getSocket } from '../../../shared/lib/socketClient.js';
 import { fetchSimulationState } from '../api.js';
 import { DELIVERED_LINGER_MS, STATE_REFETCH_DEBOUNCE_MS } from '../constants.js';
 
-/** Merge server trucks, keeping the client-only isAtRisk flag from socket updates. */
 function mergeTrucks(previous, serverTrucks) {
   const next = {};
   for (const truck of serverTrucks) {
-    next[truck.shipmentId] = { ...truck, isAtRisk: previous[truck.shipmentId]?.isAtRisk ?? false };
+    const prev = previous[truck.shipmentId];
+    const eventAdvanced =
+      prev?.lastEventAt && truck.lastEventAt &&
+      new Date(truck.lastEventAt).getTime() > new Date(prev.lastEventAt).getTime();
+    next[truck.shipmentId] = {
+      ...truck,
+      isAtRisk: eventAdvanced ? false : (prev?.isAtRisk ?? false),
+    };
   }
   return next;
 }
@@ -33,9 +39,8 @@ function patchTruck(trucks, id, patch) {
 }
 
 /**
- * Loads simulation state once, then stays in sync through the existing
- * shipment:* Socket.io events. Refetches only when a new simulated shipment
- * appears or the socket reconnects (event-driven, no polling).
+ * Loads simulation state once, then stays in real-time sync via Socket.io
+ * (`simulation:tick` + `shipment:event` + `shipment:updated`) with zero polling.
  */
 export function useSimulationState() {
   const [engine, setEngine] = useState(null);
@@ -75,7 +80,7 @@ export function useSimulationState() {
     return () => controller.abort();
   }, [load]);
 
-  useSimulationSocket({ engine, setTrucks, scheduleRefetch, removalTimers });
+  useSimulationSocket({ applyState, setTrucks, scheduleRefetch, removalTimers });
 
   useEffect(() => {
     const timers = removalTimers.current;
@@ -89,9 +94,7 @@ export function useSimulationState() {
   return { engine, trucks, loading, error, applyState, reload: load };
 }
 
-function useSimulationSocket({ engine, setTrucks, scheduleRefetch, removalTimers }) {
-  const prefix = engine?.trackingPrefix;
-
+function useSimulationSocket({ applyState, setTrucks, scheduleRefetch, removalTimers }) {
   useEffect(() => {
     const socket = getSocket();
 
@@ -107,36 +110,38 @@ function useSimulationSocket({ engine, setTrucks, scheduleRefetch, removalTimers
       removalTimers.current.set(id, timer);
     };
 
+    const onSimTick = (snapshot) => applyState(snapshot);
+
     const onEvent = ({ shipmentId, event }) => {
       if (!event || event.lat == null || event.lng == null) return;
       setTrucks((prev) => patchTruck(prev, shipmentId, {
         position: { lat: event.lat, lng: event.lng },
         status: event.status,
+        lastEventAt: event.occurredAt,
+        lastLocation: event.location,
       }));
       if (event.status === 'DELIVERED') scheduleRemoval(shipmentId);
     };
 
     const onUpdated = (shipment) => {
+      if (!shipment?._id) return;
       setTrucks((prev) => patchTruck(prev, shipment._id, {
         status: shipment.status,
         isAtRisk: Boolean(shipment.isAtRisk),
+        lastEventAt: shipment.lastEventAt,
       }));
     };
 
-    const onCreated = (shipment) => {
-      if (prefix && shipment.trackingNumber?.startsWith(prefix)) scheduleRefetch();
-    };
-
+    socket.on('simulation:tick', onSimTick);
     socket.on('shipment:event', onEvent);
     socket.on('shipment:updated', onUpdated);
-    socket.on('shipment:created', onCreated);
     socket.on('connect', scheduleRefetch);
 
     return () => {
+      socket.off('simulation:tick', onSimTick);
       socket.off('shipment:event', onEvent);
       socket.off('shipment:updated', onUpdated);
-      socket.off('shipment:created', onCreated);
       socket.off('connect', scheduleRefetch);
     };
-  }, [prefix, setTrucks, scheduleRefetch, removalTimers]);
+  }, [applyState, setTrucks, scheduleRefetch, removalTimers]);
 }

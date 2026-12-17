@@ -1,6 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatRelativeTime } from '../../../shared/utils/formatDate.js';
+import { formatRelativeTime, formatTimestamp } from '../../../shared/utils/formatDate.js';
 import { StatusBadge } from './StatusBadge.jsx';
 import { StatusProgress } from './StatusProgress.jsx';
 
@@ -49,9 +49,17 @@ export function ShipmentTable({ shipments, recentIds }) {
               </div>
 
               <div className="mt-3 flex items-center justify-between border-t border-neutral-100 pt-3">
-                <span className="font-mono text-xs text-neutral-500">
-                  {formatRelativeTime(shipment.lastEventAt)}
-                </span>
+                <div>
+                  <time
+                    dateTime={shipment.lastEventAt}
+                    className="block font-mono text-xs tabular-nums text-neutral-700"
+                  >
+                    {formatTimestamp(shipment.lastEventAt)}
+                  </time>
+                  <span className="font-mono text-[11px] text-neutral-400">
+                    {formatRelativeTime(shipment.lastEventAt)}
+                  </span>
+                </div>
                 <Link
                   to={`/shipments/${shipment._id}`}
                   className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900"
@@ -74,7 +82,7 @@ export function ShipmentTable({ shipments, recentIds }) {
               <th scope="col" className="px-4 py-3">Route</th>
               <th scope="col" className="px-4 py-3">Carrier / Cargo</th>
               <th scope="col" className="px-4 py-3">Status</th>
-              <th scope="col" className="px-4 py-3">Updated</th>
+              <th scope="col" className="px-4 py-3">Last Update (Date &amp; Time)</th>
               <th scope="col" className="px-4 py-3 text-right">Detail</th>
             </tr>
           </thead>
@@ -113,8 +121,16 @@ export function ShipmentTable({ shipments, recentIds }) {
                     <StatusBadge status={shipment.status} isAtRisk={shipment.isAtRisk} />
                     <StatusProgress status={shipment.status} isAtRisk={shipment.isAtRisk} compact />
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-neutral-500">
-                    {formatRelativeTime(shipment.lastEventAt)}
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <time
+                      dateTime={shipment.lastEventAt}
+                      className="block font-mono text-xs tabular-nums text-neutral-800"
+                    >
+                      {formatTimestamp(shipment.lastEventAt)}
+                    </time>
+                    <span className="font-mono text-[11px] text-neutral-400">
+                      {formatRelativeTime(shipment.lastEventAt)}
+                    </span>
                   </td>
                   <td className="whitespace-nowrap px-4 py-3.5 text-right">
                     <Link

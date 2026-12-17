@@ -5,6 +5,7 @@ import { useDebounce } from '../../../shared/hooks/useDebounce.js';
 import { EmptyState } from '../../../shared/ui/EmptyState.jsx';
 import { ErrorState } from '../../../shared/ui/ErrorState.jsx';
 import { Skeleton } from '../../../shared/ui/Skeleton.jsx';
+import { formatTimestamp } from '../../../shared/utils/formatDate.js';
 import { ShipmentTable } from '../components/ShipmentTable.jsx';
 import { useShipments } from '../hooks/useShipments.js';
 
@@ -42,56 +43,73 @@ function KpiLedger({ total, atRisk, inTransit, delivered }) {
 }
 
 function ShipmentsToolbar({ searchInput, onSearch, status, onStatus, atRiskOnly, onToggleRisk }) {
+  const isSimOnly = searchInput.trim().toUpperCase() === 'SIM-';
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
-      <div>
-        <label htmlFor="shipment-search" className="sr-only">
-          Search by tracking number prefix
-        </label>
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
-            aria-hidden="true"
-          />
-          <input
-            id="shipment-search"
-            type="search"
-            value={searchInput}
-            onChange={(e) => onSearch(e.target.value)}
-            placeholder="Search prefix (e.g. DM-10 or SIM-)"
-            className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
-          />
+    <div className="space-y-2.5">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="sm:col-span-2">
+          <label htmlFor="shipment-search" className="sr-only">
+            Search by tracking number prefix
+          </label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+              aria-hidden="true"
+            />
+            <input
+              id="shipment-search"
+              type="search"
+              value={searchInput}
+              onChange={(e) => onSearch(e.target.value)}
+              placeholder="Search prefix (e.g. SIM- or DM-10)"
+              className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="status-filter" className="sr-only">Filter by status</label>
+          <select
+            id="status-filter"
+            value={status}
+            onChange={(e) => onStatus(e.target.value)}
+            className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-900 focus:outline-none"
+          >
+            <option value="">All statuses</option>
+            {STATUS_OPTIONS.map((opt) => (
+              <option key={opt} value={opt}>{opt.replaceAll('_', ' ')}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => onSearch(isSimOnly ? '' : 'SIM-')}
+            aria-pressed={isSimOnly}
+            className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-xl border px-3 text-xs font-semibold transition-colors ${
+              isSimOnly
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
+            }`}
+          >
+            Simulated
+          </button>
+          <button
+            type="button"
+            onClick={onToggleRisk}
+            aria-pressed={atRiskOnly}
+            className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+              atRiskOnly
+                ? 'border-neutral-950 bg-neutral-950 text-white hover:bg-neutral-800'
+                : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            At Risk
+          </button>
         </div>
       </div>
-
-      <div>
-        <label htmlFor="status-filter" className="sr-only">Filter by status</label>
-        <select
-          id="status-filter"
-          value={status}
-          onChange={(e) => onStatus(e.target.value)}
-          className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-900 focus:outline-none"
-        >
-          <option value="">All statuses</option>
-          {STATUS_OPTIONS.map((opt) => (
-            <option key={opt} value={opt}>{opt.replaceAll('_', ' ')}</option>
-          ))}
-        </select>
-      </div>
-
-      <button
-        type="button"
-        onClick={onToggleRisk}
-        aria-pressed={atRiskOnly}
-        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${
-          atRiskOnly
-            ? 'border-neutral-950 bg-neutral-950 text-white hover:bg-neutral-800'
-            : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
-        }`}
-      >
-        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-        At Risk Only
-      </button>
     </div>
   );
 }
@@ -158,7 +176,7 @@ export default function ShipmentsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200/80 pb-5">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-neutral-400">
-            01 / Telemetry Ledger
+            01 / Telemetry Ledger · Bengaluru &amp; Karnataka
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-[-0.025em] text-neutral-950 sm:text-3xl">
             Live Shipments
@@ -167,8 +185,8 @@ export default function ShipmentsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {lastLiveTick && (
-            <span className="animate-fade-slide-up rounded-full border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs text-neutral-700">
-              {lastLiveTick.trackingNumber} → {lastLiveTick.status.replaceAll('_', ' ')}
+            <span className="animate-fade-slide-up rounded-full border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs tabular-nums text-neutral-700">
+              {lastLiveTick.trackingNumber} → {lastLiveTick.status.replaceAll('_', ' ')} · {formatTimestamp(lastLiveTick.at)}
             </span>
           )}
           <span className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs text-neutral-700">

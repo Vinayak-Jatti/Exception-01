@@ -18,11 +18,11 @@ const NEXT_STATUS = Object.freeze({
 });
 
 const HUBS = [
-  { location: 'Allentown Hub, PA', lat: 40.6084, lng: -75.4902 },
-  { location: 'Newark Distribution Center, NJ', lat: 40.7357, lng: -74.1724 },
-  { location: 'Hartford Relay, CT', lat: 41.7658, lng: -72.6734 },
-  { location: 'Philadelphia Terminal, PA', lat: 39.9526, lng: -75.1652 },
-  { location: 'Albany Depot, NY', lat: 42.6526, lng: -73.7562 },
+  { location: 'Nelamangala Toll Plaza, Bengaluru, KA', lat: 13.0993, lng: 77.3936 },
+  { location: 'Ramanagara Highway Relay, KA', lat: 12.715, lng: 77.2813 },
+  { location: 'Tumakuru NH-48 Hub, KA', lat: 13.3379, lng: 77.1173 },
+  { location: 'Mandya Transit Terminal, KA', lat: 12.5218, lng: 76.8951 },
+  { location: 'Chitradurga Freight Junction, KA', lat: 14.2251, lng: 76.398 },
 ];
 
 async function fetchActiveShipments() {
