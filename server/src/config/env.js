@@ -18,6 +18,7 @@ const envSchema = z.object({
   AT_RISK_THRESHOLD_MINUTES: z.coerce.number().int().min(1).default(15),
   INGEST_API_KEY: z.string().min(8, 'INGEST_API_KEY must be at least 8 characters'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
+  SIM_TICK_MS: z.coerce.number().int().min(500).max(60_000).default(2000),
 });
 
 const parsed = envSchema.safeParse(process.env);

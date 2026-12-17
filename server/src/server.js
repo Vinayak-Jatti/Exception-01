@@ -5,6 +5,7 @@ import { connectDb, disconnectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { startAtRiskMonitor, stopAtRiskMonitor } from './features/shipments/index.js';
+import { stopSimulation } from './features/simulation/index.js';
 import { closeSocket, initSocket } from './shared/realtime/socket.js';
 
 let httpServer = null;
@@ -42,6 +43,7 @@ async function shutdown(signal) {
   forceTimer.unref();
 
   try {
+    stopSimulation();
     stopAtRiskMonitor();
     await closeSocket();
     if (httpServer) {
