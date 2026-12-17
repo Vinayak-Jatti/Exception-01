@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSocket } from '../../../shared/lib/socketClient.js';
 import { fetchShipments } from '../api.js';
 
@@ -8,6 +8,32 @@ export function useShipments(filters) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [socketConnected, setSocketConnected] = useState(false);
+  const [recentIds, setRecentIds] = useState(() => new Set());
+  const [lastLiveTick, setLastLiveTick] = useState(null);
+  const timersRef = useRef(new Map());
+
+  const markRecent = useCallback((id, trackingNumber, status) => {
+    setLastLiveTick({ trackingNumber, status, at: Date.now() });
+    setRecentIds((prev) => {
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+
+    const existing = timersRef.current.get(id);
+    if (existing) clearTimeout(existing);
+
+    const timer = setTimeout(() => {
+      setRecentIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      timersRef.current.delete(id);
+    }, 1800);
+
+    timersRef.current.set(id, timer);
+  }, []);
 
   const load = useCallback(
     async (signal) => {
@@ -46,6 +72,7 @@ export function useShipments(filters) {
     const handleDisconnect = () => setSocketConnected(false);
 
     const handleUpdated = (updated) => {
+      markRecent(updated._id, updated.trackingNumber, updated.status);
       setShipments((prev) => {
         const exists = prev.some((item) => item._id === updated._id);
         if (!exists) return prev;
@@ -54,6 +81,7 @@ export function useShipments(filters) {
     };
 
     const handleCreated = (created) => {
+      markRecent(created._id, created.trackingNumber, created.status);
       setShipments((prev) => {
         if (prev.some((item) => item._id === created._id)) return prev;
         return [created, ...prev].slice(0, filters.limit || 20);
@@ -71,13 +99,17 @@ export function useShipments(filters) {
       socket.off('disconnect', handleDisconnect);
       socket.off('shipment:updated', handleUpdated);
       socket.off('shipment:created', handleCreated);
+      for (const timer of timersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      timersRef.current.clear();
     };
-  }, [filters.limit]);
+  }, [filters.limit, markRecent]);
 
   const refetch = useCallback(() => {
     const controller = new AbortController();
     load(controller.signal);
   }, [load]);
 
-  return { shipments, meta, loading, error, socketConnected, refetch };
+  return { shipments, meta, loading, error, socketConnected, recentIds, lastLiveTick, refetch };
 }

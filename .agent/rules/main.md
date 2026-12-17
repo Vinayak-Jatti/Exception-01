@@ -56,3 +56,22 @@ New feature folder features/ai-agent (server) following the same pattern. Comput
 
 ## Hard limits
 No refactors, renames or extra files outside the task. No speculative abstractions. No features the memo didn't ask for unless they take under 15 minutes and improve the demo. Never commit .env, node_modules or build output.
+
+## Test evidence (for judges and the presentation)
+- After every verification step, append an entry to TESTING.md: date/time, checkpoint, feature, what was run (exact command or action), expected vs actual, PASS/FAIL, commit hash. Keep each entry to 3-5 lines.
+- Save raw test output to docs/test-logs/cp<n>-<feature>.txt (e.g. `npm test 2>&1 | tee docs/test-logs/cp1-shipments.txt`).
+- Record manual checks too: live update works without refresh, At Risk triggers, duplicate event is ignored, 360/768/1280px layouts, keyboard focus.
+- Log failures and fixes honestly (what broke, root cause, fix); judges ask about reverts.
+- At each checkpoint, add a summary table at the top of TESTING.md: total checks, passed, failed, known issues.
+- Never edit past entries; only append. Commit logs with the related feature commit (docs(testing): ...).
+
+
+## Design system (minimalist, table-first)
+- Tokens in tailwind.config (colors, radius, font): bg #F7F8FA, surface #FFFFFF, line #E3E6EB, ink #14181F, muted #5B6472, accent #2457D6. Status colors: success #1F8A5B, info #2457D6, warning #B7791F, danger #C93A3A. Radius 6px (inputs/buttons/badges), 10px max for panels. No gradients, minimal shadows.
+- Font: IBM Plex Sans; IBM Plex Mono only for IDs/tracking numbers. Sentence case; no all-caps eyebrow labels.
+- Color is semantic: neutral UI + status colors only. Never rely on color alone; badges include text and an icon.
+- Layout: dense table on desktop, stacked list rows on mobile (no horizontal scroll at 360px). Summary stats as a plain text line, not a grid of cards. Filters as tabs.
+- Detail page: vertical timeline + facts panel; stacks on mobile.
+- One signature moment: on a live socket update, flash the changed row (~1.2s fade) and pulse the At Risk dot. All other motion is minimal; respect prefers-reduced-motion.
+- Copy: plain, user-facing words ("Delayed", "No update for 12 min"), active-voice buttons ("Add event"), empty states say what to do next, errors say what failed and how to fix it. Same action name everywhere.
+- Reuse shared/ui components (Badge, DataTable, Tabs, Skeleton, EmptyState, ErrorState); no one-off styling in features.

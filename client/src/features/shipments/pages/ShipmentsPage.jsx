@@ -1,4 +1,4 @@
-import { AlertTriangle, Radio, Search } from 'lucide-react';
+import { AlertTriangle, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useDebounce } from '../../../shared/hooks/useDebounce.js';
 import { Card } from '../../../shared/ui/Card.jsx';
@@ -38,7 +38,16 @@ export default function ShipmentsPage() {
     [page, status, atRiskOnly, debouncedSearch]
   );
 
-  const { shipments, meta, loading, error, socketConnected, refetch } = useShipments(filters);
+  const {
+    shipments,
+    meta,
+    loading,
+    error,
+    socketConnected,
+    recentIds,
+    lastLiveTick,
+    refetch,
+  } = useShipments(filters);
 
   const atRiskCount = useMemo(
     () => shipments.filter((item) => item.isAtRisk).length,
@@ -54,132 +63,126 @@ export default function ShipmentsPage() {
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+          <p className="font-mono text-xs uppercase tracking-widest text-neutral-500">
+            Operations Overview
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
             Live Shipments
           </h1>
-          <p className="text-sm text-slate-600">
-            Real-time telemetry &amp; silent-shipment risk monitoring
-          </p>
         </div>
 
-        <div
-          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold backdrop-blur-md transition-colors duration-200 ${
-            socketConnected
-              ? 'border-emerald-200/80 bg-emerald-50/80 text-emerald-800'
-              : 'border-amber-200/80 bg-amber-50/80 text-amber-800'
-          }`}
-        >
-          <span className="relative flex h-2 w-2" aria-hidden="true">
-            {socketConnected && (
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-            )}
+        <div className="flex flex-wrap items-center gap-2">
+          {lastLiveTick && (
+            <span className="animate-fade-slide-up rounded-full border border-neutral-200 bg-white px-3 py-1.5 font-mono text-xs text-neutral-700">
+              {lastLiveTick.trackingNumber} → {lastLiveTick.status.replaceAll('_', ' ')}
+            </span>
+          )}
+          <div className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700">
             <span
-              className={`relative inline-flex h-2 w-2 rounded-full ${
-                socketConnected ? 'bg-emerald-600' : 'bg-amber-500'
+              className={`h-2 w-2 rounded-full ${
+                socketConnected ? 'bg-emerald-500' : 'bg-amber-500'
               }`}
+              aria-hidden="true"
             />
-          </span>
-          <Radio className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{socketConnected ? 'Live Socket Connected' : 'Connecting...'}</span>
+            <span>{socketConnected ? 'Live' : 'Connecting'}</span>
+          </div>
         </div>
       </div>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="p-4 hover:-translate-y-0.5">
-          <p className="text-xs font-medium text-slate-600">Total Matching</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{meta.total}</p>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-neutral-500">Total</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-neutral-950">{meta.total}</p>
         </Card>
-        <Card className="border-red-200/80 bg-red-50/50 p-4 hover:-translate-y-0.5">
-          <p className="text-xs font-medium text-red-800">At Risk (Page)</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-red-700">{atRiskCount}</p>
+        <Card className="border-rose-200 bg-rose-50/40 p-4">
+          <p className="text-xs font-medium text-rose-700">At Risk</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-rose-700">{atRiskCount}</p>
         </Card>
-        <Card className="p-4 hover:-translate-y-0.5">
-          <p className="text-xs font-medium text-slate-600">In Transit</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-blue-700">{inTransitCount}</p>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-neutral-500">In Transit</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-neutral-950">{inTransitCount}</p>
         </Card>
-        <Card className="p-4 hover:-translate-y-0.5">
-          <p className="text-xs font-medium text-slate-600">Delivered</p>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-emerald-700">{deliveredCount}</p>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-neutral-500">Delivered</p>
+          <p className="mt-1 font-mono text-2xl font-semibold text-emerald-700">{deliveredCount}</p>
         </Card>
       </div>
 
       {/* Filters */}
-      <Card className="p-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div>
-            <label htmlFor="shipment-search" className="sr-only">
-              Search by tracking number prefix
-            </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
-                aria-hidden="true"
-              />
-              <input
-                id="shipment-search"
-                type="search"
-                value={searchInput}
-                onChange={(e) => {
-                  setSearchInput(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Search tracking # (e.g. DM-10)"
-                className="min-h-11 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="status-filter" className="sr-only">
-              Filter by status
-            </label>
-            <select
-              id="status-filter"
-              value={status}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label htmlFor="shipment-search" className="sr-only">
+            Search by tracking number prefix
+          </label>
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+              aria-hidden="true"
+            />
+            <input
+              id="shipment-search"
+              type="search"
+              value={searchInput}
               onChange={(e) => {
-                setStatus(e.target.value);
+                setSearchInput(e.target.value);
                 setPage(1);
               }}
-              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
-            >
-              <option value="">All statuses</option>
-              {STATUS_OPTIONS.filter(Boolean).map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt.replaceAll('_', ' ')}
-                </option>
-              ))}
-            </select>
+              placeholder="Search tracking # (e.g. DM-10)"
+              className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white pl-9 pr-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+            />
           </div>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setAtRiskOnly((prev) => !prev);
+        <div>
+          <label htmlFor="status-filter" className="sr-only">
+            Filter by status
+          </label>
+          <select
+            id="status-filter"
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
               setPage(1);
             }}
-            aria-pressed={atRiskOnly}
-            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-              atRiskOnly
-                ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
-                : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
-            }`}
+            className="min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-950 focus:border-neutral-900 focus:outline-none"
           >
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            At Risk Only
-          </button>
+            <option value="">All statuses</option>
+            {STATUS_OPTIONS.filter(Boolean).map((opt) => (
+              <option key={opt} value={opt}>
+                {opt.replaceAll('_', ' ')}
+              </option>
+            ))}
+          </select>
         </div>
-      </Card>
+
+        <button
+          type="button"
+          onClick={() => {
+            setAtRiskOnly((prev) => !prev);
+            setPage(1);
+          }}
+          aria-pressed={atRiskOnly}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${
+            atRiskOnly
+              ? 'border-neutral-950 bg-neutral-950 text-white hover:bg-neutral-800'
+              : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
+          }`}
+        >
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+          At Risk Only
+        </button>
+      </div>
 
       {/* Content */}
       {loading ? (
         <div className="space-y-3">
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
-          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-16 w-full" />
         </div>
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} />
@@ -190,7 +193,7 @@ export default function ShipmentsPage() {
         />
       ) : (
         <>
-          <ShipmentTable shipments={shipments} />
+          <ShipmentTable shipments={shipments} recentIds={recentIds} />
 
           {meta.totalPages > 1 && (
             <div className="flex items-center justify-between pt-2">
@@ -198,18 +201,18 @@ export default function ShipmentsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 rounded-xl border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="text-sm text-slate-600">
-                Page {meta.page} of {meta.totalPages}
+              <span className="font-mono text-xs text-neutral-500">
+                Page {meta.page} / {meta.totalPages}
               </span>
               <button
                 type="button"
                 disabled={page >= meta.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="min-h-11 rounded-xl border border-neutral-200 bg-white px-4 text-sm font-medium text-neutral-900 transition-colors hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Next
               </button>

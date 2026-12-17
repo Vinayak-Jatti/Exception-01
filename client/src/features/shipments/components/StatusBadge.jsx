@@ -1,4 +1,3 @@
-import { AlertTriangle } from 'lucide-react';
 import { Badge } from '../../../shared/ui/Badge.jsx';
 
 const STATUS_TONE = {
@@ -17,17 +16,11 @@ export function StatusBadge({ status, isAtRisk = false }) {
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <Badge tone={tone} className="transition-colors duration-200">
-        {label}
-      </Badge>
+      <Badge tone={tone}>{label}</Badge>
       {isAtRisk && (
-        <Badge tone="danger" className="shadow-2xs">
-          <span className="relative flex h-2 w-2" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-red-600" />
-          </span>
-          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-          AT RISK
+        <Badge tone="danger">
+          <span className="h-1.5 w-1.5 rounded-full bg-rose-600" aria-hidden="true" />
+          At Risk
         </Badge>
       )}
     </div>
