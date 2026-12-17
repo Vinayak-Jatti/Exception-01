@@ -281,3 +281,31 @@ export function stopAtRiskMonitor() {
     atRiskTimer = null;
   }
 }
+
+export async function getIncomingQuantitiesByProduct() {
+  const rows = await Shipment.aggregate([
+    {
+      $match: {
+        deletedAt: null,
+        status: { $ne: 'DELIVERED' },
+        isAtRisk: false,
+        product: { $ne: null },
+        quantity: { $gt: 0 },
+      },
+    },
+    {
+      $group: {
+        _id: '$product',
+        incoming: { $sum: '$quantity' },
+      },
+    },
+  ]);
+
+  const map = new Map();
+  for (const row of rows) {
+    if (row._id) {
+      map.set(row._id, row.incoming);
+    }
+  }
+  return map;
+}
